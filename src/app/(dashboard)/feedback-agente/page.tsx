@@ -6,7 +6,7 @@ import { useColaborador } from "@/hooks/use-supabase"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sparkles, Send, Bot, User as UserIcon, Loader2, RefreshCw, AlertCircle } from "lucide-react"
-import { isCargoGerencial, isCargoAssessorGP } from "@/lib/cargos"
+import { isCargoGerencial, isCargoAssessorGP, isCargoDiretoria } from "@/lib/cargos"
 
 const INIT_PROMPT = "Gere o feedback completo com base nas minhas avaliações recebidas."
 
@@ -55,7 +55,8 @@ export default function FeedbackAgentePage() {
     const isAdmin = role === "ADMIN" || role === "admin"
     const isGerente = isCargoGerencial(colaborador?.cargo_atual, colaborador?.nucleo_atual)
     const isAssessorGP = isCargoAssessorGP(colaborador?.cargo_atual, colaborador?.nucleo_atual)
-    const canChoose = isAdmin || isGerente || isAssessorGP
+    const isDiretoria = isCargoDiretoria(colaborador?.cargo_atual)
+    const canChoose = isAdmin || isGerente || isAssessorGP || isDiretoria
 
     const [colaboradores, setColaboradores] = useState<{ id: string; nome: string }[]>([])
     // Começa sem ninguém selecionado — mesmo para quem pode escolher. Até
