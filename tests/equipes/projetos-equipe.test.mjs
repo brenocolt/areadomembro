@@ -1,7 +1,7 @@
 // Autopreenchimento do NPS Projetos: projeto -> gerente e consultores já selecionados.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localizarPerguntasNps, preencherNpsProjeto, papelNoProjeto, projetosDoMembro, resumoEquipe } from '../../src/lib/projetos-equipe.ts'
+import { localizarPerguntasNps, preencherNpsProjeto, papelNoProjeto, projetosDoMembro, resumoEquipe, idsDaEquipe } from '../../src/lib/projetos-equipe.ts'
 
 const SIMNAO = ['Sim', 'Não']
 const esc = (id, competencia) => ({ id, tipo: 'escala', competencia, titulo: competencia })
@@ -65,4 +65,10 @@ test('quem não é do projeto não recebe preenchimento; papéis e lista do memb
 test('sem gerente cadastrado: não trava a pergunta do gerente', () => {
     const r = preencherNpsProjeto(form, { ...projeto, gerentes: [] }, 'a')
     assert.ok(!('gerente' in r.respostas))
+})
+
+test('filtro por projeto: só gerente, só consultores ou a equipe toda', () => {
+    assert.deepEqual([...idsDaEquipe(projeto, 'gerente')], ['g'])
+    assert.deepEqual([...idsDaEquipe(projeto, 'consultores')].sort(), ['a', 'b', 'c'])
+    assert.deepEqual([...idsDaEquipe(projeto, 'equipe')].sort(), ['a', 'b', 'c', 'g'])
 })
