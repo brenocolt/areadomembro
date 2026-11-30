@@ -37,6 +37,7 @@ export function SimularFormularioDialog({ formulario, open, onOpenChange }: Prop
     // Formulário marcado como NPS Projetos e tabela projeto_equipe disponível:
     // a simulação aplica o mesmo autopreenchimento que o membro vê.
     const [npsComEquipe, setNpsComEquipe] = useState(false)
+    const [equipeDisponivel, setEquipeDisponivel] = useState(false)
     const [comoId, setComoId] = useState<string>('')
 
     const [respostasPorAlvo, setRespostasPorAlvo] = useState<Record<string, Record<string, any>>>({})
@@ -69,6 +70,7 @@ export function SimularFormularioDialog({ formulario, open, onOpenChange }: Prop
             setColaboradores(cData || [])
             setProjetos(projetosEquipe.projetos)
             setNpsComEquipe(!!(flagData as any)?.nps_projetos_generico && projetosEquipe.equipeDisponivel)
+            setEquipeDisponivel(projetosEquipe.equipeDisponivel)
             setComoId('')
             resetPreenchimento()
             setLoading(false)
@@ -120,8 +122,10 @@ export function SimularFormularioDialog({ formulario, open, onOpenChange }: Prop
     // NPS Projetos: mesmo comportamento da tela do membro — só os projetos da
     // pessoa simulada e gerente/consultores já selecionados (ver
     // src/lib/projetos-equipe.ts).
-    const meusProjetos = npsComEquipe ? projetosDoMembro(projetos, como?.id) : []
-    const projetosDoSelect = npsComEquipe && meusProjetos.length > 0 ? meusProjetos : projetos
+    const meusProjetos = equipeDisponivel ? projetosDoMembro(projetos, como?.id) : []
+    const projetosPara = (p: any) => equipeDisponivel && p.opcoes?.somenteMeus !== false && meusProjetos.length > 0 ? meusProjetos : projetos
+    const perguntaProjetoQualquer = perguntas.find(q => q.tipo === 'selecionar_projeto')?.id
+    const equipeProjeto = perguntaProjetoQualquer ? projetos.find(x => x.id === (respostas[perguntaProjetoQualquer])) ?? null : null
     const perguntaProjetoId = npsComEquipe ? localizarPerguntasNps(perguntas).projeto : null
     const preencherPara = (projetoId: string | undefined) => {
         const proj = projetoId ? projetos.find(x => x.id === projetoId) : undefined
@@ -297,10 +301,11 @@ export function SimularFormularioDialog({ formulario, open, onOpenChange }: Prop
                                                 valor={respostas[p.id]}
                                                 onChange={(v) => setResposta(p.id, v)}
                                                 colaboradores={colaboradores}
-                                                projetos={p.tipo === 'selecionar_projeto' ? projetosDoSelect : projetos}
+                                                projetos={p.tipo === 'selecionar_projeto' ? projetosPara(p) : projetos}
                                                 selfId={como.id}
                                                 numero={questionNumbers.get(p.id) || 0}
                                                 travado={!!travadas?.has(p.id)}
+                                                equipeProjeto={equipeProjeto}
                                             />
                                         ))}
                                     </div>

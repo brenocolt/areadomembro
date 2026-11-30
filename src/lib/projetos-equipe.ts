@@ -63,6 +63,24 @@ export function projetosDoMembro(projetos: ProjetoComEquipe[], membroId: string 
     return projetos.filter(p => papelNoProjeto(p, membroId) !== null)
 }
 
+// Restrição de uma pergunta de colaborador à equipe do projeto escolhido no
+// formulário (configurada em Gestão de Formulários, ao lado do filtro de
+// cargo/núcleo): só o gerente, só os consultores, ou os dois.
+export type FiltroProjeto = 'gerente' | 'consultores' | 'equipe'
+
+export function idsDaEquipe(equipe: { gerentes: { id: string }[], consultores: { id: string }[] }, filtro: FiltroProjeto): Set<string> {
+    const ids = new Set<string>()
+    if (filtro === 'gerente' || filtro === 'equipe') equipe.gerentes.forEach(m => ids.add(m.id))
+    if (filtro === 'consultores' || filtro === 'equipe') equipe.consultores.forEach(m => ids.add(m.id))
+    return ids
+}
+
+export const FILTROS_PROJETO: { value: FiltroProjeto, label: string }[] = [
+    { value: 'gerente', label: 'Só o gerente do projeto' },
+    { value: 'consultores', label: 'Só os consultores do projeto' },
+    { value: 'equipe', label: 'Gerente e consultores do projeto' },
+]
+
 // "Gerente: Ana · Consultores: Bia, Caio" — texto curto para listas.
 export function resumoEquipe(projeto: Pick<ProjetoComEquipe, 'gerentes' | 'consultores'>): string {
     const g = projeto.gerentes.length ? projeto.gerentes.map(m => m.nome).join(', ') : 'sem gerente'

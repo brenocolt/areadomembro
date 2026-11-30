@@ -3,6 +3,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { colaboradorNoPublico } from "@/lib/forms-publico"
 import { EscalaPicker } from "@/components/forms/escala-picker"
+import { idsDaEquipe, type FiltroProjeto } from "@/lib/projetos-equipe"
 
 interface PerguntaInputProps {
     pergunta: any
@@ -18,13 +19,16 @@ interface PerguntaInputProps {
     // Resposta preenchida automaticamente (ex.: o gerente e os consultores
     // do projeto no NPS Projetos) — aparece bloqueada, com um aviso.
     travado?: boolean
+    // Equipe do projeto escolhido no formulário (null = ainda não escolheu):
+    // usada quando a pergunta de colaborador está limitada ao projeto.
+    equipeProjeto?: { gerentes: { id: string }[], consultores: { id: string }[] } | null
 }
 
 // Renderiza UMA pergunta de formulário (enunciado + controle de resposta).
 // Compartilhado entre a tela em que o membro responde e a simulação de
 // resposta em Gestão de Formulários, para que o teste mostre exatamente o
 // mesmo formulário que o membro vai ver.
-export function PerguntaInput({ pergunta: p, valor, onChange, colaboradores, projetos, selfId, numero, travado }: PerguntaInputProps) {
+export function PerguntaInput({ pergunta: p, valor, onChange, colaboradores, projetos, selfId, numero, travado, equipeProjeto }: PerguntaInputProps) {
     if (p.tipo === 'titulo') {
         return (
             <div className="pt-2 pb-1">
@@ -39,8 +43,12 @@ export function PerguntaInput({ pergunta: p, valor, onChange, colaboradores, pro
     // Lista vazia = sem filtro, mostra todo mundo (mesma convenção da aba
     // "Público").
     const filtroPares = p.opcoes?.filtroPares
+    // Limite pelo projeto escolhido (só gerente / só consultores / ambos).
+    const filtroProjeto = (p.tipo === 'colaborador_unico' || p.tipo === 'colaborador_multiplo') ? (p.opcoes?.filtroProjeto as FiltroProjeto | undefined) : undefined
+    const idsPermitidos = filtroProjeto && equipeProjeto ? idsDaEquipe(equipeProjeto, filtroProjeto) : null
     const outros = colaboradores
         .filter(c => c.id !== selfId)
+        .filter(c => !filtroProjeto || (idsPermitidos !== null && idsPermitidos.has(c.id)))
         .filter(c => !Array.isArray(filtroPares) || filtroPares.length === 0 || colaboradorNoPublico(c, filtroPares))
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
     // Pessoa preenchida automaticamente precisa aparecer no campo mesmo que o
@@ -121,7 +129,7 @@ export function PerguntaInput({ pergunta: p, valor, onChange, colaboradores, pro
             {p.tipo === 'colaborador_unico' && (
                 <Select value={valor || ''} onValueChange={(v) => onChange(v)} disabled={travado}>
                     <SelectTrigger className="bg-transparent border-slate-200 dark:border-slate-700 rounded-xl h-11 focus:ring-violet-500">
-                        <SelectValue placeholder="Selecione um colaborador" />
+                        <SelectValue placeholder={filtroProjeto && !equipeProjeto ? "Escolha o projeto primeiro" : "Selecione um colaborador"} />
                     </SelectTrigger>
                     <SelectContent className="bg-white dark:bg-[#0F172A] border-slate-200 dark:border-slate-800 rounded-xl">
                         {outros.map(c => (

@@ -552,8 +552,15 @@ export default function FormulariosPage() {
         // escolher um, o gerente e os consultores a avaliar já vêm
         // selecionados (cada um na sua posição, conforme a equipe do projeto).
         const npsComEquipe = !!form?.nps_projetos_generico && equipeDisponivel
-        const meusProjetos = npsComEquipe ? projetosDoMembro(projetos, colaborador?.id) : []
-        const projetosDoSelect = npsComEquipe && meusProjetos.length > 0 ? meusProjetos : projetos
+        // Em qualquer formulário, a pergunta de projeto mostra só os projetos
+        // da pessoa (a menos que a opção seja desligada em Gestão de
+        // Formulários). Quem não está em nenhum projeto vê todos.
+        const meusProjetos = equipeDisponivel ? projetosDoMembro(projetos, colaborador?.id) : []
+        const projetosPara = (p: any) => equipeDisponivel && p.opcoes?.somenteMeus !== false && meusProjetos.length > 0 ? meusProjetos : projetos
+        // Projeto escolhido no formulário: base das perguntas de colaborador
+        // limitadas à equipe do projeto.
+        const perguntaProjetoQualquer = perguntas.find(q => q.tipo === 'selecionar_projeto')?.id
+        const equipeProjeto = perguntaProjetoQualquer ? projetos.find(x => x.id === respostas[perguntaProjetoQualquer]) ?? null : null
         const perguntaProjetoId = npsComEquipe ? localizarPerguntasNps(perguntas).projeto : null
         const preencherPara = (projetoId: string | undefined) => {
             const proj = projetoId ? projetos.find(x => x.id === projetoId) : undefined
@@ -662,11 +669,11 @@ export default function FormulariosPage() {
                         )}
 
                         <div className="space-y-6 mt-6">
-                            {npsComEquipe && currentSection.perguntas.some(p => p.id === perguntaProjetoId) && (
+                            {equipeDisponivel && currentSection.perguntas.some(p => p.tipo === 'selecionar_projeto' && p.opcoes?.somenteMeus !== false) && (
                                 <div className="rounded-xl border border-violet-100 dark:border-violet-500/20 bg-violet-50/50 dark:bg-violet-500/10 p-3 text-xs text-slate-600 dark:text-slate-300">
                                     {meusProjetos.length > 0
-                                        ? <>Você está alocado em <strong>{meusProjetos.length}</strong> projeto(s): {meusProjetos.map(p => p.nome).join(', ')}. Responda uma vez para cada projeto — o gerente e os consultores a avaliar já vêm selecionados.</>
-                                        : <>Não encontramos projetos alocados a você. Mostrando todos os projetos ativos — escolha o projeto e as pessoas manualmente.</>}
+                                        ? <>Você está alocado em <strong>{meusProjetos.length}</strong> projeto(s): {meusProjetos.map(p => p.nome).join(', ')}. {npsComEquipe ? 'Responda uma vez para cada projeto — o gerente e os consultores a avaliar já vêm selecionados.' : ''}</>
+                                        : <>Não encontramos projetos alocados a você. Mostrando todos os projetos ativos.</>}
                                 </div>
                             )}
                             {currentSection.perguntas.map((p) => (
@@ -676,10 +683,11 @@ export default function FormulariosPage() {
                                     valor={respostas[p.id]}
                                     onChange={(v) => aoResponder(p, v)}
                                     colaboradores={colaboradores}
-                                    projetos={p.tipo === 'selecionar_projeto' ? projetosDoSelect : projetos}
+                                    projetos={p.tipo === 'selecionar_projeto' ? projetosPara(p) : projetos}
                                     selfId={colaborador?.id}
                                     numero={questionNumbers.get(p.id) || 0}
                                     travado={!!travadas?.has(p.id)}
+                                    equipeProjeto={equipeProjeto}
                                 />
                             ))}
                         </div>

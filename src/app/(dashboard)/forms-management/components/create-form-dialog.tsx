@@ -14,6 +14,7 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { PublicoParesEditor } from "./publico-pares-editor"
+import { FILTROS_PROJETO } from "@/lib/projetos-equipe"
 import { saveFormularioPublico, type PublicoPar } from "@/lib/forms-publico"
 import { isSchemaDesatualizado, semColunas, type ErroPostgrest } from "@/lib/db-compat"
 import { RichTextInput, aplicarFormatoRichText } from "@/components/forms/rich-text-input"
@@ -523,9 +524,43 @@ function SortableQuestion({ p, i, updatePergunta, removePergunta, duplicatePergu
                         </div>
                     )}
 
+                    {p.tipo === 'selecionar_projeto' && (
+                        <div className="pl-2 pt-2 mt-1 border-t border-dashed border-slate-200 dark:border-slate-700 space-y-1">
+                            <label className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-400 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={p.opcoes?.somenteMeus !== false}
+                                    onChange={(e) => updatePergunta(p.id, 'opcoes', { ...(p.opcoes || {}), somenteMeus: e.target.checked })}
+                                    className="accent-violet-600"
+                                />
+                                Mostrar só os projetos em que quem responde está alocado
+                            </label>
+                            <p className="text-[11px] text-slate-400">
+                                Quem não estiver em nenhum projeto vê todos os projetos ativos. Desmarcado, todo mundo vê todos.
+                            </p>
+                        </div>
+                    )}
+
                     {(p.tipo === 'colaborador_unico' || p.tipo === 'colaborador_multiplo') && (
                         <div className="pl-2 pt-2 mt-1 border-t border-dashed border-slate-200 dark:border-slate-700 space-y-2">
                             <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                                Limitar às pessoas do projeto escolhido
+                            </span>
+                            <select
+                                value={p.opcoes?.filtroProjeto || ''}
+                                onChange={(e) => {
+                                    const { filtroProjeto: _remover, ...resto } = p.opcoes || {}
+                                    updatePergunta(p.id, 'opcoes', e.target.value ? { ...resto, filtroProjeto: e.target.value } : resto)
+                                }}
+                                className="h-8 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] px-2 w-full"
+                            >
+                                <option value="">Sem limite (todas as pessoas)</option>
+                                {FILTROS_PROJETO.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+                            </select>
+                            <p className="text-[11px] text-slate-400">
+                                Usa o projeto escolhido numa pergunta &quot;Selecionar Projeto&quot; do mesmo formulário (ela precisa vir antes). Combina com o filtro de cargo/núcleo abaixo.
+                            </p>
+                            <span className="text-xs font-bold text-slate-600 dark:text-slate-400 block pt-1">
                                 Restringir colaboradores por cargo/núcleo
                             </span>
                             <p className="text-[11px] text-slate-400">
