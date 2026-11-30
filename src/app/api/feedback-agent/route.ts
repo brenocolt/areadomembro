@@ -4,7 +4,7 @@ import { auth } from '@/auth'
 import Anthropic from '@anthropic-ai/sdk'
 import { mesReferenciaFromDate, janelaEnvioDaReferencia, janelaEnvioUltimosMeses } from '@/lib/nps-period'
 import { buscarTodasPaginas } from '@/lib/paginacao'
-import { isCargoGerencial, isCargoAssessorGP } from '@/lib/cargos'
+import { isCargoGerencial, isCargoAssessorGP, isCargoDiretoria } from '@/lib/cargos'
 import { getRespostasFormulariosSobreColaborador, getRespostasFormulariosGeral } from '@/lib/forms-avaliacoes-membro'
 import { stripHtml } from '@/lib/forms-runtime'
 
@@ -182,12 +182,14 @@ export async function POST(request: Request) {
         const supabase = createServerSupabaseClient()
         let isGerente = false
         let isAssessorGP = false
+        let isDiretoria = false
         if (ownId) {
             const { data: me } = await supabase.from('colaboradores').select('cargo_atual, nucleo_atual').eq('id', ownId).single()
             isGerente = isCargoGerencial(me?.cargo_atual, me?.nucleo_atual)
             isAssessorGP = isCargoAssessorGP(me?.cargo_atual, me?.nucleo_atual)
+            isDiretoria = isCargoDiretoria(me?.cargo_atual)
         }
-        const canChoose = isAdmin || isGerente || isAssessorGP
+        const canChoose = isAdmin || isGerente || isAssessorGP || isDiretoria
 
         // targetId indefinido = MODO GERAL (só possível pra quem pode
         // escolher — sem isso, ninguém "esquece" de selecionar a si mesmo).
