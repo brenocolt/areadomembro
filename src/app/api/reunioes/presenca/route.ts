@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import {
+    clientePrePontuacao,
     codigoAtrasoValido,
     descricaoPrePontuacao,
     faseReuniao,
@@ -109,7 +110,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (situacao === 'atrasado') {
-        const { error: preErr } = await supabase.from('pontos_pre_pontuacao').insert({
+        const { error: preErr } = await clientePrePontuacao().from('pontos_pre_pontuacao').insert({
             colaborador_id: colaboradorId,
             reuniao_id: reuniaoId,
             descricao: descricaoPrePontuacao(reuniao as Reuniao, 'atraso'),

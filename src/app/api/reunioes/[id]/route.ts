@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
-import { faseReuniao, mensagemErroBanco, podeGerenciarReunioes, type Reuniao } from '@/lib/reunioes'
+import { clientePrePontuacao, faseReuniao, mensagemErroBanco, podeGerenciarReunioes, type Reuniao } from '@/lib/reunioes'
 
 async function autorizar() {
     const session = await auth()
@@ -99,7 +99,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         })
         if (error) return NextResponse.json({ error: mensagemErroBanco(error, 'marcar presença') }, { status: 500 })
 
-        await supabase
+        await clientePrePontuacao()
             .from('pontos_pre_pontuacao')
             .update({ status: 'REVOGADO' })
             .eq('reuniao_id', id)
