@@ -11,6 +11,7 @@
 //                                  (pré-pontuação gerada pelo job abaixo)
 import { createHmac, timingSafeEqual } from 'crypto'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
+import { createAdminSupabaseClient } from '@/lib/supabase-admin'
 import { CARGO_FANTASMA } from '@/lib/cargos'
 import { paginaPermitida } from '@/lib/access-control'
 import { isSchemaDesatualizado, type ErroPostgrest } from '@/lib/db-compat'
@@ -139,8 +140,16 @@ export async function podeGerenciarReunioes(colaboradorId: string | undefined, r
 // Idempotente: cada reunião é "reivindicada" com um UPDATE condicional antes
 // de inserir, então duas execuções simultâneas (agendador + abertura da
 // tela de gestão) não geram pré-pontuação em dobro.
+// pontos_pre_pontuacao tem RLS que recusa gravação com a chave anon
+// ("nova linha viola a política de segurança em nível de linha"). As
+// gravações feitas pelo servidor usam a chave service_role quando ela está
+// configurada (SUPABASE_SERVICE_ROLE_KEY no Coolify); sem ela, cai na anon.
+export function clientePrePontuacao() {
+    return createAdminSupabaseClient() ?? createServerSupabaseClient()
+}
+
 export async function processarReunioesEncerradas(): Promise<number> {
-    const supabase = createServerSupabaseClient()
+    const supabase = clientePrePontuacao()
     const agoraIso = new Date().toISOString()
 
     const { data: pendentes, error } = await supabase
