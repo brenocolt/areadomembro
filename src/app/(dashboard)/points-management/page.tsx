@@ -14,6 +14,7 @@ import { PrePontuadosView } from "./components/pre-pontuados-view"
 import { PlanoPunicaoTab } from "../forms-management/components/plano-punicao-tab"
 import { PointsFullHistory } from "./components/points-full-history"
 import { PlanoPunicaoOverview } from "./components/plano-punicao-overview"
+import { DisciplineIndicators } from "./components/discipline-indicators"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useColaborador } from "@/hooks/use-supabase"
 import { isCargoGerencial } from "@/lib/cargos"
@@ -56,6 +57,8 @@ export default function PointsManagementPage() {
 
                 <TabsContent value="overview" className="space-y-6 border-none p-0 outline-none">
                     <PointsStats />
+
+                    <DisciplineIndicators />
 
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                         <div className="lg:col-span-4 flex flex-col h-full">

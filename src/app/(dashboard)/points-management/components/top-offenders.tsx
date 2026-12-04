@@ -7,9 +7,31 @@ import { TrendingUp } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { CARGO_FANTASMA } from "@/lib/cargos"
 import { useState, useEffect } from "react"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 export function TopOffenders() {
     const [offenders, setOffenders] = useState<any[]>([])
+    const [ranking, setRanking] = useState<any[]>([])
+    const [rankingOpen, setRankingOpen] = useState(false)
+    const [rankingLoading, setRankingLoading] = useState(false)
+
+    // Ranking completo: todo membro ativo com ponto negativo, sem o limite de 5.
+    useEffect(() => {
+        if (!rankingOpen) return
+        setRankingLoading(true)
+        supabase
+            .from('colaboradores')
+            .select('id, nome, cargo_atual, nucleo_atual, pontos_negativos, users!inner(id)')
+            .eq('status', 'Ativo')
+            .neq('cargo_atual', CARGO_FANTASMA)
+            .gt('pontos_negativos', 0)
+            .order('pontos_negativos', { ascending: false })
+            .order('nome')
+            .then(({ data }) => {
+                setRanking(data || [])
+                setRankingLoading(false)
+            })
+    }, [rankingOpen])
 
     useEffect(() => {
         async function fetch() {
@@ -78,9 +100,44 @@ export function TopOffenders() {
             </CardContent>
 
             <div className="p-6 pt-0 mt-auto">
-                <Button variant="ghost" className="w-full text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5 rounded-xl uppercase tracking-wider font-bold h-10 border border-transparent hover:border-slate-200 dark:hover:border-white/5">
-                    Ver Ranking Completo
-                </Button>
+                <Dialog open={rankingOpen} onOpenChange={setRankingOpen}>
+                    <DialogTrigger asChild>
+                        <Button variant="ghost" className="w-full text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5 rounded-xl uppercase tracking-wider font-bold h-10 border border-transparent hover:border-slate-200 dark:hover:border-white/5">
+                            Ver Ranking Completo
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[520px] bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                        <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2 text-slate-900 dark:text-white">
+                                <TrendingUp className="h-5 w-5 text-rose-600 dark:text-rose-400" />
+                                Ranking Completo
+                            </DialogTitle>
+                            <DialogDescription>Todos os membros ativos com pontos negativos.</DialogDescription>
+                        </DialogHeader>
+                        <div className="max-h-[60vh] overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                            {rankingLoading ? (
+                                <p className="text-sm text-slate-400 italic text-center py-6">Carregando...</p>
+                            ) : ranking.length === 0 ? (
+                                <p className="text-sm text-slate-400 italic text-center py-6">Nenhum colaborador com pontos negativos</p>
+                            ) : ranking.map((user, index) => (
+                                <div key={user.id} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5">
+                                    <span className={`text-xs font-bold w-6 ${index === 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-slate-600'}`}>
+                                        {String(index + 1).padStart(2, '0')}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                        <span className="block text-sm font-bold text-slate-900 dark:text-white truncate">{user.nome}</span>
+                                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                                            {user.cargo_atual}{user.nucleo_atual ? ` · ${user.nucleo_atual}` : ''}
+                                        </span>
+                                    </div>
+                                    <span className="shrink-0 text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-500/20">
+                                        {user.pontos_negativos} pts
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </DialogContent>
+                </Dialog>
             </div>
         </Card>
     )
