@@ -13,6 +13,7 @@ import { AllFlagsView } from "./components/all-flags-view"
 import { PrePontuadosView } from "./components/pre-pontuados-view"
 import { PlanoPunicaoTab } from "../forms-management/components/plano-punicao-tab"
 import { PointsFullHistory } from "./components/points-full-history"
+import { PlanoPunicaoOverview } from "./components/plano-punicao-overview"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useColaborador } from "@/hooks/use-supabase"
 import { isCargoGerencial } from "@/lib/cargos"
@@ -45,15 +46,6 @@ export default function PointsManagementPage() {
                     <TabsTrigger value="dashboard" className="rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white font-semibold">
                         Dashboard
                     </TabsTrigger>
-                    <TabsTrigger value="recurrence" className="rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white font-semibold">
-                        Recorrência
-                    </TabsTrigger>
-                    <TabsTrigger value="flags" className="rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white font-semibold">
-                        Flags
-                    </TabsTrigger>
-                    <TabsTrigger value="pre-pontuados" className="rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white font-semibold">
-                        Usuários Pré Pontuados
-                    </TabsTrigger>
                     <TabsTrigger value="historico" className="rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white font-semibold">
                         Histórico Completo
                     </TabsTrigger>
@@ -84,22 +76,14 @@ export default function PointsManagementPage() {
                         <RecentHistory />
                         <RemovalHistory />
                     </div>
+
+                    {/* Pré-pontuações (falta/atraso em reunião, formulário não enviado) seguem aqui pra confirmar ou revogar. */}
+                    <PrePontuadosView />
                 </TabsContent>
 
                 <TabsContent value="dashboard" className="space-y-6 border-none p-0 outline-none">
                     <PointsDashboard />
-                </TabsContent>
-
-                <TabsContent value="recurrence" className="space-y-6 border-none p-0 outline-none">
                     <PointsRecurrence />
-                </TabsContent>
-
-                <TabsContent value="flags" className="space-y-6 border-none p-0 outline-none">
-                    <AllFlagsView />
-                </TabsContent>
-
-                <TabsContent value="pre-pontuados" className="space-y-6 border-none p-0 outline-none">
-                    <PrePontuadosView />
                 </TabsContent>
 
                 <TabsContent value="historico" className="border-none p-0 outline-none">
@@ -107,8 +91,12 @@ export default function PointsManagementPage() {
                 </TabsContent>
 
                 <TabsContent value="plano-punicao" className="border-none p-0 outline-none">
-                    <div className="bg-white dark:bg-[#0F172A] rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800/50">
-                        <PlanoPunicaoTab />
+                    <div className="space-y-6">
+                        <PlanoPunicaoOverview />
+                        <div className="bg-white dark:bg-[#0F172A] rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800/50">
+                            <PlanoPunicaoTab />
+                        </div>
+                        <AllFlagsView />
                     </div>
                 </TabsContent>
             </Tabs>

@@ -40,6 +40,7 @@ export function AddPointsDialog() {
     // Form state
     const [selectedNucleo, setSelectedNucleo] = useState<string>("")
     const [selectedColaboradorId, setSelectedColaboradorId] = useState<string>("")
+    const [selectedPontos, setSelectedPontos] = useState<number | null>(null)
     const [selectedMotivoId, setSelectedMotivoId] = useState<string>("")
     const [descricao, setDescricao] = useState<string>("")
 
@@ -75,6 +76,11 @@ export function AddPointsDialog() {
     }, [open])
 
     useEffect(() => { setSelectedColaboradorId("") }, [selectedNucleo])
+    // Trocou a quantidade de pontos: o motivo escolhido pode não valer mais.
+    useEffect(() => { setSelectedMotivoId("") }, [selectedPontos])
+
+    // Quantidades de pontos que existem entre os motivos ativos (ex.: 1, 2, 3).
+    const opcoesPontos = Array.from(new Set(motivoTypes.map(m => m.pontos))).sort((a, b) => a - b)
 
     // Ninguém pode se auto-pontuar.
     const filteredColaboradores = colaboradores
@@ -138,6 +144,7 @@ export function AddPointsDialog() {
             setOpen(false)
             setSelectedNucleo("")
             setSelectedColaboradorId("")
+            setSelectedPontos(null)
             setSelectedMotivoId("")
             setDescricao("")
 
@@ -151,10 +158,11 @@ export function AddPointsDialog() {
         }
     }
 
-    // Group motivos by grupo
-    const grupos = ['Observação', 'Agravante', 'Alerta']
+    // Só aparecem os motivos que valem exatamente a quantidade escolhida.
+    const motivosDaQuantidade = selectedPontos == null ? [] : motivoTypes.filter(m => m.pontos === selectedPontos)
+    const grupos = Array.from(new Set(motivosDaQuantidade.map(m => m.grupo)))
     const motivosByGrupo = grupos.reduce((acc, g) => {
-        acc[g] = motivoTypes.filter(m => m.grupo === g)
+        acc[g] = motivosDaQuantidade.filter(m => m.grupo === g)
         return acc
     }, {} as Record<string, PunishmentType[]>)
 
@@ -209,10 +217,32 @@ export function AddPointsDialog() {
                             </Select>
                         </div>
 
-                        {/* Motivo (grouped dropdown) */}
+                        {/* Quantidade de pontos */}
+                        <div className="space-y-2">
+                            <Label className="text-slate-900 dark:text-slate-200">3. Quantos pontos?</Label>
+                            <div className="flex flex-wrap gap-2">
+                                {opcoesPontos.map(p => (
+                                    <button
+                                        key={p}
+                                        type="button"
+                                        onClick={() => setSelectedPontos(p)}
+                                        className={`flex-1 min-w-[90px] rounded-xl border px-3 py-2 text-sm font-bold transition-all ${selectedPontos === p
+                                            ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                                            : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-primary/50'}`}
+                                    >
+                                        +{p} ponto{p > 1 ? 's' : ''}
+                                    </button>
+                                ))}
+                                {opcoesPontos.length === 0 && (
+                                    <p className="text-xs text-slate-400">Nenhum motivo de punição cadastrado.</p>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Motivo (só os da quantidade escolhida) */}
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
-                                <Label className="text-slate-900 dark:text-slate-200">3. Motivo da Ocorrência</Label>
+                                <Label className="text-slate-900 dark:text-slate-200">4. Motivo da Ocorrência</Label>
                                 <ManagePointsTypesDialog
                                     trigger={
                                         <button type="button" className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-amber-500 transition-colors font-medium">
@@ -222,9 +252,9 @@ export function AddPointsDialog() {
                                     }
                                 />
                             </div>
-                            <Select value={selectedMotivoId} onValueChange={setSelectedMotivoId} required>
+                            <Select value={selectedMotivoId} onValueChange={setSelectedMotivoId} disabled={selectedPontos == null} required>
                                 <SelectTrigger className="w-full min-w-0 bg-slate-50 border-slate-200 dark:bg-slate-800/50 dark:border-slate-700 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:block">
-                                    <SelectValue placeholder="Selecione o motivo..." />
+                                    <SelectValue placeholder={selectedPontos == null ? "Escolha primeiro a quantidade de pontos" : `Motivos de ${selectedPontos} ponto${selectedPontos > 1 ? 's' : ''}...`} />
                                 </SelectTrigger>
                                 <SelectContent className="max-h-72">
                                     {grupos.map(grupo => {
@@ -233,7 +263,7 @@ export function AddPointsDialog() {
                                         const pontos = items[0]?.pontos || 0
                                         return (
                                             <div key={grupo}>
-                                                <div className={`px-2 py-1.5 text-[10px] font-bold uppercase tracking-widest ${GRUPO_COLORS[grupo]}`}>
+                                                <div className={`px-2 py-1.5 text-[10px] font-bold uppercase tracking-widest ${GRUPO_COLORS[grupo] || 'text-slate-500'}`}>
                                                     {grupo} — {pontos} ponto{pontos > 1 ? 's' : ''}
                                                 </div>
                                                 {items.map(m => (
@@ -251,7 +281,7 @@ export function AddPointsDialog() {
                         {/* Descrição (obrigatória, visível ao colaborador) */}
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
-                                <Label className="text-slate-900 dark:text-slate-200">4. Descrição <span className="text-slate-400 font-normal text-xs">(obrigatória — visível ao colaborador)</span></Label>
+                                <Label className="text-slate-900 dark:text-slate-200">5. Descrição <span className="text-slate-400 font-normal text-xs">(obrigatória — visível ao colaborador)</span></Label>
                             </div>
                             <Textarea
                                 placeholder="Detalhe o ocorrido para que o colaborador entenda o motivo..."

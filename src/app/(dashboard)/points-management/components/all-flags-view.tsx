@@ -57,6 +57,7 @@ export function AllFlagsView() {
             if (result.success) {
                 toast.success('Flag excluída com sucesso')
                 setFlags(prev => prev.filter(f => f.id !== flagId))
+                window.dispatchEvent(new Event('refreshPointsData'))
             } else {
                 toast.error(result.error || 'Erro ao excluir flag')
             }

@@ -24,14 +24,14 @@ export default function PontuarMembrosPage() {
                         Registrar pontuação de punição
                     </h2>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Selecione o núcleo, o colaborador e o motivo da ocorrência. A pontuação é
+                        Selecione o núcleo, o colaborador, quantos pontos e o motivo da ocorrência. A pontuação é
                         somada automaticamente ao saldo de pontos negativos do membro.
                     </p>
                 </div>
 
                 <AddPointsDialog />
 
-                <div className="grid sm:grid-cols-3 gap-3 w-full pt-4 mt-2 border-t border-slate-100 dark:border-slate-800/50">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full pt-4 mt-2 border-t border-slate-100 dark:border-slate-800/50">
                     <div className="flex flex-col items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                         <span className="h-8 w-8 rounded-lg bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-500 font-bold">1</span>
                         Núcleo
@@ -42,6 +42,10 @@ export default function PontuarMembrosPage() {
                     </div>
                     <div className="flex flex-col items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                         <span className="h-8 w-8 rounded-lg bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-500 font-bold">3</span>
+                        Pontos
+                    </div>
+                    <div className="flex flex-col items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="h-8 w-8 rounded-lg bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-500 font-bold">4</span>
                         Motivo
                     </div>
                 </div>
