@@ -1,92 +1,129 @@
 "use client"
-
-import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import { Calendar, Filter, Search } from "lucide-react"
+import { useState, useEffect } from "react"
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
+import { Calendar, Search } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { CARGO_FANTASMA } from "@/lib/cargos"
-import { useState, useEffect } from "react"
+import { NUCLEOS } from "@/lib/nucleos"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
+// Mesmo layout do Histórico de Remoções (removal-history.tsx), pra os dois
+// lado a lado na Visão Geral ficarem padronizados.
 export function RecentHistory() {
     const [history, setHistory] = useState<any[]>([])
+    const [searchName, setSearchName] = useState("")
+    const [filterNucleo, setFilterNucleo] = useState("all")
 
     useEffect(() => {
-        async function fetch() {
+        async function fetchHistory() {
             const { data } = await supabase
                 .from('ocorrencias')
-                .select('*, colaboradores!inner(nome, status, cargo_atual, users!inner(id))')
+                .select('*, colaboradores!inner(nome, status, cargo_atual, nucleo_atual, users!inner(id))')
                 .order('data', { ascending: false })
-                .limit(20)
+                .limit(40)
             const ativos = (data || []).filter((o: any) => o.colaboradores?.status !== 'Desligado' && o.colaboradores?.cargo_atual !== CARGO_FANTASMA)
-            setHistory(ativos.slice(0, 8).map(o => ({
+            setHistory(ativos.slice(0, 30).map((o: any) => ({
                 id: o.id,
                 name: o.colaboradores?.nome || 'Desconhecido',
-                action: `+${o.pontuacao} pts`,
-                type: 'negative',
-                time: new Date(o.data).toLocaleDateString('pt-BR'),
-                reason: o.motivo + (o.descricao ? `: ${o.descricao}` : ''),
+                role: o.colaboradores?.cargo_atual || '',
+                nucleo: o.colaboradores?.nucleo_atual || '',
+                pontos: o.pontuacao,
+                motivo: o.motivo,
+                descricao: o.descricao,
+                date: new Date(o.data).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }),
+                initials: (o.colaboradores?.nome || '??').split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase(),
             })))
         }
-        fetch()
+        fetchHistory()
 
         const sub = supabase.channel('recent_history_changes')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'ocorrencias' }, fetch)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'ocorrencias' }, fetchHistory)
             .subscribe()
 
-        window.addEventListener('refreshPointsData', fetch)
+        window.addEventListener('refreshPointsData', fetchHistory)
 
         return () => {
             supabase.removeChannel(sub)
-            window.removeEventListener('refreshPointsData', fetch)
+            window.removeEventListener('refreshPointsData', fetchHistory)
         }
     }, [])
 
+    const filteredHistory = history.filter(item => {
+        const matchName = item.name.toLowerCase().includes(searchName.toLowerCase())
+        const matchNucleo = filterNucleo === "all" || item.nucleo === filterNucleo
+        return matchName && matchNucleo
+    })
+
     return (
-        <Card className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-none text-slate-900 dark:text-white rounded-3xl history-card-container shadow-lg">
-            <CardContent className="p-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <Card className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-none text-slate-900 dark:text-white rounded-3xl shadow-lg flex flex-col">
+            <CardHeader className="pb-4 border-b border-slate-100 dark:border-white/5 space-y-4">
+                <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="bg-slate-50 dark:bg-white/5 p-2 rounded-xl border border-slate-100 dark:border-white/10">
-                            <Calendar className="h-5 w-5 text-slate-500 dark:text-slate-400" />
+                        <div className="bg-slate-100 dark:bg-white/10 p-2 rounded-xl">
+                            <Calendar className="h-5 w-5 text-slate-600 dark:text-slate-400" />
                         </div>
-                        <h3 className="text-lg font-bold font-display text-slate-900 dark:text-white">Histórico Recente de Pontuações</h3>
-                    </div>
-
-                    <div className="flex gap-2 w-full md:w-auto">
-                        <div className="relative flex-1 md:w-64">
-                            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
-                            <Input
-                                placeholder="Buscar histórico..."
-                                className="pl-9 bg-slate-50 dark:bg-white/5 border-slate-100 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-slate-500/50 h-10 rounded-xl"
-                            />
-                        </div>
-                        <Button variant="ghost" size="icon" className="h-10 w-10 border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl">
-                            <Filter className="h-4 w-4" />
-                        </Button>
+                        <CardTitle className="text-base font-bold text-slate-900 dark:text-white">Histórico de Pontuações</CardTitle>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {history.length > 0 ? history.map((item) => (
-                        <div key={item.id} className="bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 hover:border-slate-200 dark:hover:border-white/20 p-5 rounded-2xl transition-all group backdrop-blur-md">
-                            <div className="flex justify-between items-start mb-3">
-                                <span className="bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-bold px-2 py-1 rounded-lg border border-rose-100 dark:border-rose-500/20 group-hover:bg-rose-100 dark:group-hover:bg-rose-500/20 transition-colors uppercase tracking-wider">
-                                    {item.action}
-                                </span>
-                                <span className="text-[10px] text-slate-500 font-mono">{item.time}</span>
+                <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="relative flex-1">
+                        <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+                            <Search className="h-4 w-4 text-slate-400" />
+                        </div>
+                        <Input
+                            placeholder="Buscar por nome..."
+                            value={searchName}
+                            onChange={(e) => setSearchName(e.target.value)}
+                            className="pl-9 bg-slate-50 dark:bg-white/5 border-slate-100 dark:border-white/10 h-10 rounded-xl"
+                        />
+                    </div>
+                    <Select value={filterNucleo} onValueChange={setFilterNucleo}>
+                        <SelectTrigger className="w-full sm:w-[160px] h-10 bg-slate-50 dark:bg-white/5 border-slate-100 dark:border-white/10 rounded-xl">
+                            <SelectValue placeholder="Núcleo" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white dark:bg-[#0f172a] border-slate-200 dark:border-white/10 rounded-xl">
+                            <SelectItem value="all">Todos os Núcleos</SelectItem>
+                            {NUCLEOS.map(n => (
+                                <SelectItem key={n} value={n}>{n}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </CardHeader>
+            <CardContent className="pt-4 flex-1 overflow-hidden flex flex-col p-0">
+                {filteredHistory.length === 0 ? (
+                    <p className="text-sm text-slate-400 italic text-center py-6 px-6">Nenhum histórico encontrado</p>
+                ) : (
+                    <div className="space-y-3 overflow-y-auto px-6 pb-6 pt-2 max-h-[480px] custom-scrollbar">
+                        {filteredHistory.map((item) => (
+                            <div key={item.id} className="flex gap-4 items-start p-3 bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5 rounded-2xl">
+                                <div className="h-10 w-10 shrink-0 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center text-xs font-bold text-slate-500 shadow-sm border border-slate-100 dark:border-white/10">
+                                    {item.initials}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex justify-between items-start mb-1 gap-2">
+                                        <p className="font-bold text-sm text-slate-900 dark:text-white truncate">{item.name}</p>
+                                        <span className="shrink-0 text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-500">
+                                            +{item.pontos} pt{item.pontos > 1 ? 's' : ''}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">{item.role}</span>
+                                        <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+                                        <span className="text-[10px] uppercase font-bold text-sky-500 dark:text-sky-400 tracking-wider">{item.nucleo}</span>
+                                    </div>
+                                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300 mt-1">{item.motivo}</p>
+                                    {item.descricao && (
+                                        <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">{item.descricao}</p>
+                                    )}
+                                    <span className="text-[10px] font-mono text-slate-400 mt-2 block">{item.date}</span>
+                                </div>
                             </div>
-                            <h4 className="font-bold text-slate-900 dark:text-white text-sm mb-1">{item.name}</h4>
-                            <p className="text-xs text-slate-600 dark:text-slate-400/70 line-clamp-2 leading-relaxed">
-                                {item.reason}
-                            </p>
-                        </div>
-                    )) : (
-                        <div className="col-span-full text-center py-8">
-                            <p className="text-sm text-slate-400 italic">Nenhuma ocorrência registrada</p>
-                        </div>
-                    )}
-                </div>
+                        ))}
+                    </div>
+                )}
             </CardContent>
         </Card>
     )
