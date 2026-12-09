@@ -110,7 +110,23 @@ export function PointsFullHistory() {
             const current = colab?.pontos_negativos || 0
 
             if (entry.type === 'addition') {
-                // Revert addition: delete ocorrência + subtract points
+                // Revert addition: delete ocorrência + subtract points.
+                // Antes de apagar, solta as referências que outras tabelas
+                // guardam para essa ocorrência (solicitação aprovada que a
+                // gerou e pedidos de remoção) — senão o banco bloqueia o
+                // delete por chave estrangeira.
+                const { error: unlinkPontErr } = await supabase
+                    .from('solicitacoes_pontuacao')
+                    .update({ ocorrencia_id: null })
+                    .eq('ocorrencia_id', entry.id)
+                if (unlinkPontErr) throw unlinkPontErr
+
+                const { error: unlinkRemErr } = await supabase
+                    .from('solicitacoes_remocao')
+                    .update({ ocorrencia_id: null })
+                    .eq('ocorrencia_id', entry.id)
+                if (unlinkRemErr) throw unlinkRemErr
+
                 const { error } = await supabase.from('ocorrencias').delete().eq('id', entry.id)
                 if (error) throw error
 
