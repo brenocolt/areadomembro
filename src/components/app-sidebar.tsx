@@ -58,6 +58,9 @@ function itemAtivo(item: NavItem, pathname: string): boolean {
 
 const memberItems: NavItem[] = [
     { title: "Início", url: "/", icon: LayoutDashboard },
+    // Logo abaixo do Início: só aparece para quem é de Gestão de Pessoas ou
+    // liderança (filtrado por paginaPermitida, ver access-control.ts).
+    { title: "Gestão de Reuniões", url: "/reunioes-management", icon: QrCode },
     { title: "Minhas Atividades", url: "/minhas-prioridades", icon: ListChecks },
     { title: "Performance", url: "/performance", icon: TrendingUp },
     { title: "NPS Gerente", url: "/nps-gerente", icon: Crown },
@@ -84,7 +87,6 @@ const managementItems: NavItem[] = [
     { title: "Gestão de Usuários", url: "/users-management", icon: User },
     { title: "Gestão de Ausências", url: "/absences-management", icon: CalendarDays },
     { title: "Gestão de Alocações", url: "/allocations-management", icon: Briefcase },
-    { title: "Gestão de Reuniões", url: "/reunioes-management", icon: QrCode },
 ]
 
 function NavGroup({ label, items, pathname }: { label: string; items: NavItem[]; pathname: string }) {

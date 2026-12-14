@@ -6,9 +6,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { CalendarPlus, Loader2, Search } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { CARGO_FANTASMA } from "@/lib/cargos"
+import { useColaborador } from "@/hooks/use-supabase"
 import { toast } from "sonner"
 
 interface Membro {
@@ -22,15 +24,22 @@ function hoje(): string {
     return new Date().toLocaleDateString('en-CA')
 }
 
-function somarMinutos(hora: string, minutos: number): string {
-    const [h, m] = hora.split(':').map(Number)
-    const total = Math.min(h * 60 + m + minutos, 23 * 60 + 59)
-    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-}
-
 // data + hora digitadas no fuso do navegador → instante ISO.
 function paraIso(data: string, hora: string): string {
     return new Date(`${data}T${hora}`).toISOString()
+}
+
+interface Carater {
+    id: string
+    nome: string
+    motivo_atraso_id: string | null
+    motivo_falta_id: string | null
+}
+
+interface Motivo {
+    id: string
+    titulo: string
+    pontos: number
 }
 
 const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
@@ -43,19 +52,27 @@ export function CreateReuniaoDialog({ open, onOpenChange, onCreated }: {
     const [titulo, setTitulo] = useState("")
     const [local, setLocal] = useState("")
     const [descricao, setDescricao] = useState("")
+    const { colaboradorId: meuId } = useColaborador()
     const [data, setData] = useState(hoje())
     const [inicio, setInicio] = useState("19:00")
-    const [limite, setLimite] = useState("19:10")
-    const [encerramento, setEncerramento] = useState("21:00")
+    const [caracteres, setCaracteres] = useState<Carater[]>([])
+    const [motivos, setMotivos] = useState<Motivo[]>([])
+    const [caraterId, setCaraterId] = useState("")
     const [membros, setMembros] = useState<Membro[]>([])
     const [selecionados, setSelecionados] = useState<Set<string>>(new Set())
+    const [responsaveis, setResponsaveis] = useState<Set<string>>(new Set())
     const [busca, setBusca] = useState("")
+    const [buscaResp, setBuscaResp] = useState("")
     const [salvando, setSalvando] = useState(false)
 
     useEffect(() => {
         if (!open) return
-        setTitulo(""); setLocal(""); setDescricao(""); setBusca("")
-        setData(hoje()); setInicio("19:00"); setLimite("19:10"); setEncerramento("21:00")
+        setTitulo(""); setLocal(""); setDescricao(""); setBusca(""); setBuscaResp("")
+        setData(hoje()); setInicio("19:00"); setCaraterId("")
+        fetch('/api/reunioes/caracteres', { cache: 'no-store' })
+            .then(r => r.json())
+            .then(j => { setCaracteres(j.caracteres || []); setMotivos(j.motivos || []) })
+            .catch(() => {})
         supabase
             .from('colaboradores')
             .select('id, nome, nucleo_atual, cargo_atual, users!inner(id)')
@@ -69,6 +86,23 @@ export function CreateReuniaoDialog({ open, onOpenChange, onCreated }: {
                 setSelecionados(new Set(lista.map(m => m.id)))
             })
     }, [open])
+
+    // O criador já vem como responsável; dá para trocar/adicionar.
+    useEffect(() => {
+        if (open && meuId) setResponsaveis(new Set([meuId]))
+    }, [open, meuId])
+
+    const carater = caracteres.find(c => c.id === caraterId)
+    const motivoDe = (id: string | null | undefined) => motivos.find(m => m.id === id)
+    const resumoPontos = (id: string | null | undefined, vazio: string) => {
+        const m = motivoDe(id)
+        return m ? `${m.pontos} ponto${m.pontos > 1 ? 's' : ''} (${m.titulo})` : vazio
+    }
+
+    const responsaveisFiltrados = useMemo(
+        () => membros.filter(m => !buscaResp || normalize(m.nome).includes(normalize(buscaResp))),
+        [membros, buscaResp],
+    )
 
     const porNucleo = useMemo(() => {
         const grupos = new Map<string, Membro[]>()
@@ -91,19 +125,11 @@ export function CreateReuniaoDialog({ open, onOpenChange, onCreated }: {
         })
     }
 
-    const handleInicio = (valor: string) => {
-        setInicio(valor)
-        if (valor) {
-            setLimite(somarMinutos(valor, 10))
-            setEncerramento(somarMinutos(valor, 120))
-        }
-    }
-
     const salvar = async () => {
         if (!titulo.trim()) return toast.error('Informe o título da reunião.')
-        if (!data || !inicio || !limite || !encerramento) return toast.error('Preencha data e horários.')
-        if (limite < inicio) return toast.error('O limite de chegada não pode ser antes do início.')
-        if (encerramento <= limite) return toast.error('O encerramento precisa ser depois do limite de chegada.')
+        if (!data || !inicio) return toast.error('Preencha a data e o horário de início.')
+        if (!caraterId) return toast.error('Escolha o caráter da reunião (RN, RG, evento...).')
+        if (responsaveis.size === 0) return toast.error('Escolha ao menos um responsável pela reunião.')
         if (selecionados.size === 0) return toast.error('Selecione ao menos um participante.')
 
         setSalvando(true)
@@ -113,15 +139,15 @@ export function CreateReuniaoDialog({ open, onOpenChange, onCreated }: {
             body: JSON.stringify({
                 titulo, local, descricao,
                 inicio: paraIso(data, inicio),
-                limite_chegada: paraIso(data, limite),
-                encerramento: paraIso(data, encerramento),
+                carater_id: caraterId,
+                responsaveis: [...responsaveis],
                 participantes: [...selecionados],
             }),
         })
         const json = await res.json().catch(() => ({}))
         setSalvando(false)
         if (!res.ok) return toast.error(json.error || 'Erro ao criar reunião.')
-        toast.success('Reunião agendada.')
+        toast.success('Reunião agendada. O QR code libera 30 minutos antes do início.')
         onOpenChange(false)
         onCreated()
     }
@@ -134,7 +160,7 @@ export function CreateReuniaoDialog({ open, onOpenChange, onCreated }: {
                         <CalendarPlus className="h-5 w-5 text-primary" /> Nova reunião
                     </DialogTitle>
                     <DialogDescription>
-                        Até o limite de chegada o membro confirma lendo o QR code. Depois disso, só com o código exibido na tela — e fica pré-pontuado por atraso. Quem não confirmar até o encerramento fica pré-pontuado por falta.
+                        O QR code libera 30 minutos antes do início. Quem chega até 10 minutos depois do início confirma pelo QR code; depois disso só com o código (atraso). Quem encerra a reunião é o responsável — e aí atrasos e faltas são pontuados automaticamente.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -154,21 +180,53 @@ export function CreateReuniaoDialog({ open, onOpenChange, onCreated }: {
                         </div>
                         <div className="space-y-1.5">
                             <Label>Início</Label>
-                            <Input type="time" value={inicio} onChange={e => handleInicio(e.target.value)} />
+                            <Input type="time" value={inicio} onChange={e => setInicio(e.target.value)} />
+                            <p className="text-[11px] text-slate-500">Tolerância de 10 min para chegar.</p>
                         </div>
-                        <div className="space-y-1.5">
-                            <Label>Limite de chegada</Label>
-                            <Input type="time" value={limite} onChange={e => setLimite(e.target.value)} />
-                            <p className="text-[11px] text-slate-500">Até aqui vale o QR code.</p>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label>Encerramento</Label>
-                            <Input type="time" value={encerramento} onChange={e => setEncerramento(e.target.value)} />
-                            <p className="text-[11px] text-slate-500">Até aqui dá para confirmar com o código.</p>
+                        <div className="space-y-1.5 sm:col-span-2">
+                            <Label>Caráter da reunião</Label>
+                            <Select value={caraterId} onValueChange={setCaraterId}>
+                                <SelectTrigger><SelectValue placeholder="Escolha: RN, RG, evento..." /></SelectTrigger>
+                                <SelectContent>
+                                    {caracteres.map(c => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                            {carater && (
+                                <p className="text-[11px] text-slate-500">
+                                    Atraso: {resumoPontos(carater.motivo_atraso_id, 'não pontua')} · Falta: {resumoPontos(carater.motivo_falta_id, 'não pontua')}
+                                </p>
+                            )}
+                            {caracteres.length === 0 && <p className="text-[11px] text-amber-600">Nenhum caráter cadastrado — use "Caracteres" na tela de Gestão de Reuniões.</p>}
                         </div>
                         <div className="space-y-1.5 sm:col-span-2">
                             <Label>Descrição <span className="text-slate-400 font-normal text-xs">(opcional)</span></Label>
                             <Textarea value={descricao} onChange={e => setDescricao(e.target.value)} rows={2} />
+                        </div>
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label>Responsáveis pelo QR code ({responsaveis.size})</Label>
+                        <p className="text-[11px] text-slate-500 -mt-1">Só eles (e a gestão) abrem o QR code, ajustam quem chegou e encerram a reunião.</p>
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                            <Input value={buscaResp} onChange={e => setBuscaResp(e.target.value)} placeholder="Buscar responsável..." className="pl-8 h-9 text-xs" />
+                        </div>
+                        <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            {responsaveisFiltrados.map(m => (
+                                <label key={m.id} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+                                    <Checkbox
+                                        checked={responsaveis.has(m.id)}
+                                        onCheckedChange={v => setResponsaveis(prev => {
+                                            const novo = new Set(prev)
+                                            if (v) novo.add(m.id)
+                                            else novo.delete(m.id)
+                                            return novo
+                                        })}
+                                    />
+                                    <span className="truncate">{m.nome}</span>
+                                </label>
+                            ))}
+                            {responsaveisFiltrados.length === 0 && <p className="text-xs text-slate-400 italic col-span-full text-center py-2">Nenhum membro encontrado.</p>}
                         </div>
                     </div>
 

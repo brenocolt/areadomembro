@@ -1,20 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
-import { codigoAtraso, faseReuniao, mensagemErroBanco, podeGerenciarReunioes, tokenQrAtual, type Reuniao } from '@/lib/reunioes'
+import { codigoAtraso, faseReuniao, mensagemErroBanco, podeConduzirReuniao, tokenQrAtual, type Reuniao } from '@/lib/reunioes'
 
 // Estado da tela de apresentação, consultado a cada poucos segundos pelo
 // organizador: token atual do QR (rotativo), código de atraso depois do
-// limite de chegada e a contagem de confirmações.
+// limite de chegada e a contagem de confirmações. Só responsáveis (ou a
+// gestão de reuniões) acessam.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const session = await auth()
     const colaboradorId = (session?.user as any)?.colaborador_id as string | undefined
     const role = (session?.user as any)?.role as string | undefined
-    if (!(await podeGerenciarReunioes(colaboradorId, role))) {
-        return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 })
+    const { id } = await params
+    if (!(await podeConduzirReuniao(id, colaboradorId, role))) {
+        return NextResponse.json({ error: 'Só os responsáveis pela reunião podem abrir o QR code.' }, { status: 403 })
     }
 
-    const { id } = await params
     const supabase = createServerSupabaseClient()
     const { data: reuniao, error } = await supabase.from('reunioes').select('*').eq('id', id).single()
     if (error || !reuniao) {

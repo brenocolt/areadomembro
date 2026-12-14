@@ -17,16 +17,29 @@ export async function GET() {
     const supabase = createServerSupabaseClient()
     const desde = new Date(Date.now() - JANELA_HISTORICO_MS).toISOString()
 
-    const { data, error } = await supabase
-        .from('reuniao_participantes')
-        .select('reunioes!inner(*)')
-        .eq('colaborador_id', colaboradorId)
-        .gte('reunioes.inicio', desde)
+    // Reuniões em que sou participante e reuniões que eu conduzo (responsável).
+    const [{ data, error }, { data: respData, error: respErr }] = await Promise.all([
+        supabase
+            .from('reuniao_participantes')
+            .select('reunioes!inner(*)')
+            .eq('colaborador_id', colaboradorId)
+            .gte('reunioes.inicio', desde),
+        supabase
+            .from('reuniao_responsaveis')
+            .select('reunioes!inner(*)')
+            .eq('colaborador_id', colaboradorId)
+            .gte('reunioes.inicio', desde),
+    ])
     if (error) {
         return NextResponse.json({ error: mensagemErroBanco(error, 'buscar suas reuniões') }, { status: 500 })
     }
+    // Sem a migração de responsáveis, segue só com as de participante.
+    const responsavelDe = new Set<string>(respErr ? [] : (respData || []).map((d: any) => d.reunioes.id))
+    const participaDe = new Set<string>((data || []).map((d: any) => d.reunioes.id))
 
-    const reunioes = (data || []).map((d: any) => d.reunioes as Reuniao).filter(r => r.status !== 'cancelada')
+    const porId = new Map<string, Reuniao>()
+    for (const d of [...(data || []), ...(respErr ? [] : respData || [])]) porId.set((d as any).reunioes.id, (d as any).reunioes as Reuniao)
+    const reunioes = [...porId.values()].filter(r => r.status !== 'cancelada')
     const ids = reunioes.map(r => r.id)
 
     const [{ data: presencas }, { data: pre }] = ids.length
@@ -53,8 +66,10 @@ export async function GET() {
                 local: r.local,
                 inicio: r.inicio,
                 limite_chegada: r.limite_chegada,
-                encerramento: r.encerramento,
+                carater_nome: r.carater_nome,
                 fase,
+                participa: participaDe.has(r.id),
+                sou_responsavel: responsavelDe.has(r.id),
                 situacao,
                 registrado_em: presenca?.registrado_em || null,
             }
