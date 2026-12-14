@@ -64,6 +64,9 @@ export const PAGINAS_UNIVERSAIS = [
     // do Monday WorkForms. O módulo de gasolina continua em /gasolina, com
     // as mesmas regras (abas de gestão via podeGerirGasolina).
     '/pagamentos', '/pagamentos/solicitar',
+    // Estratégia (MVP demonstrativo): o próprio módulo simula os perfis
+    // de diretoria e de membro, então a rota fica liberada a todos.
+    '/estrategia',
 ]
 
 // Páginas só do Estratégico (e ADMIN). Vazia hoje — o reembolso de gasolina

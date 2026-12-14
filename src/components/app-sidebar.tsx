@@ -21,6 +21,7 @@ import {
     Target,
     QrCode,
     HandCoins,
+    Compass,
 } from "lucide-react"
 
 import {
@@ -71,6 +72,8 @@ const memberItems: NavItem[] = [
     { title: "Pagamentos e Reembolsos", url: "/pagamentos", icon: HandCoins, activePrefixes: ["/pagamentos", "/gasolina"] },
     { title: "Punições", url: "/punishments", icon: AlertTriangle },
     { title: "Presença em Reuniões", url: "/presenca", icon: QrCode },
+    // MVP demonstrativo do módulo de Planejamento e Acompanhamento Estratégico.
+    { title: "Estratégia", url: "/estrategia", icon: Compass },
 ]
 
 const managementItems: NavItem[] = [
