@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { CheckCircle2, Clock, KeyRound, Loader2, MapPin, QrCode, ScanLine } from "lucide-react"
+import { CheckCircle2, Clock, ExternalLink, KeyRound, Loader2, MapPin, QrCode, ScanLine } from "lucide-react"
 import { toast } from "sonner"
 import { SituacaoBadge, formatarData, formatarHorario } from "@/components/reunioes/situacao-badge"
 import { LeitorQr } from "./components/leitor-qr"
@@ -17,8 +17,10 @@ interface MinhaReuniao {
     local: string | null
     inicio: string
     limite_chegada: string
-    encerramento: string
-    fase: 'qr' | 'codigo' | 'encerrada' | 'cancelada'
+    carater_nome: string | null
+    fase: 'agendada' | 'qr' | 'codigo' | 'encerrada' | 'cancelada'
+    participa: boolean
+    sou_responsavel: boolean
     situacao: string
     registrado_em: string | null
 }
@@ -84,7 +86,7 @@ function PresencaConteudo() {
             return false
         }
         if (json.jaRegistrada) toast.info('Sua presença já estava registrada.')
-        else if (json.situacao === 'atrasado') toast.warning('Presença registrada com atraso. Você foi pré-pontuado — a gestão vai confirmar ou revogar.')
+        else if (json.situacao === 'atrasado') toast.warning('Presença registrada como atraso. A pontuação é lançada quando o responsável encerrar a reunião.')
         else toast.success('Presença confirmada! Bom trabalho chegando no horário.')
         carregar()
         return true
@@ -107,15 +109,15 @@ function PresencaConteudo() {
         enviar(qr.reuniaoId, { token: qr.token })
     }, [enviar])
 
-    const emAndamento = reunioes.filter(r => r.fase === 'qr' || r.fase === 'codigo')
-    const historico = reunioes.filter(r => r.fase === 'encerrada')
+    const emAndamento = reunioes.filter(r => r.fase === 'agendada' || r.fase === 'qr' || r.fase === 'codigo')
+    const historico = reunioes.filter(r => r.fase === 'encerrada' && r.participa)
     const reuniaoDoQr = qrPendente ? reunioes.find(r => r.id === qrPendente.reuniaoId) : null
 
     return (
         <div className="space-y-6 max-w-3xl">
             <div>
                 <h1 className="text-2xl font-display font-bold text-slate-900 dark:text-white">Presença em Reuniões</h1>
-                <p className="text-sm text-slate-500">Leia o QR code exibido na reunião até o horário limite de chegada. Depois dele, confirme com o código mostrado na tela — nesse caso a presença conta como atraso.</p>
+                <p className="text-sm text-slate-500">O QR code libera 30 minutos antes do início. Leia o QR code exibido na reunião até 10 minutos depois do início. Depois disso, confirme com o código mostrado na tela — nesse caso a presença conta como atraso.</p>
             </div>
 
             {qrPendente && (
@@ -151,6 +153,7 @@ function PresencaConteudo() {
                         : emAndamento.length === 0 ? <p className="text-sm text-slate-400 text-center py-8">Nenhuma reunião agendada para você.</p>
                         : emAndamento.slice().reverse().map(r => {
                             const confirmado = r.situacao === 'presente' || r.situacao === 'atrasado'
+                            const aguardandoConfirmacao = r.participa && !confirmado
                             const comecou = agora >= new Date(r.inicio).getTime()
                             return (
                                 <div key={r.id} className="rounded-2xl border border-slate-100 dark:border-white/5 p-4 space-y-3">
@@ -158,24 +161,41 @@ function PresencaConteudo() {
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <span className="font-bold text-slate-900 dark:text-white">{r.titulo}</span>
-                                                <SituacaoBadge situacao={r.situacao} />
+                                                {r.participa && <SituacaoBadge situacao={r.situacao} />}
+                                                {r.carater_nome && <span className="text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300">{r.carater_nome}</span>}
                                             </div>
                                             <p className="text-xs text-slate-500 mt-1 flex items-center gap-3 flex-wrap">
-                                                <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {formatarData(r.inicio)} · {formatarHorario(r.inicio)} · chegada até {formatarHorario(r.limite_chegada)}</span>
+                                                <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {formatarData(r.inicio)} · {formatarHorario(r.inicio)} · tolerância até {formatarHorario(r.limite_chegada)}</span>
                                                 {r.local && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" /> {r.local}</span>}
                                             </p>
                                             {r.registrado_em && <p className="text-xs text-slate-500 mt-1">Confirmado às {formatarHorario(r.registrado_em)}</p>}
                                         </div>
                                     </div>
 
-                                    {!confirmado && r.fase === 'qr' && (
+                                    {r.sou_responsavel && (
+                                        <div className="rounded-xl bg-violet-50 dark:bg-violet-500/10 border border-violet-100 dark:border-violet-500/20 p-3 flex flex-col sm:flex-row sm:items-center gap-2">
+                                            <p className="flex-1 text-xs text-violet-800 dark:text-violet-200">Você é responsável por esta reunião: abre o QR code, ajusta quem chegou e encerra.</p>
+                                            <Button size="sm" onClick={() => window.open(`/reuniao-apresentacao/${r.id}`, '_blank')} className="h-8 text-xs font-bold">
+                                                <QrCode className="h-3.5 w-3.5 mr-1" /> Abrir QR code <ExternalLink className="h-3 w-3 ml-1 opacity-60" />
+                                            </Button>
+                                        </div>
+                                    )}
+
+                                    {aguardandoConfirmacao && r.fase === 'agendada' && (
+                                        <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                                            <QrCode className="h-3.5 w-3.5" />
+                                            O QR code libera às {formatarHorario(new Date(new Date(r.inicio).getTime() - 30 * 60_000).toISOString())}.
+                                        </p>
+                                    )}
+
+                                    {aguardandoConfirmacao && r.fase === 'qr' && (
                                         <p className="text-xs text-slate-500 flex items-center gap-1.5">
                                             <QrCode className="h-3.5 w-3.5" />
                                             {comecou ? 'Em andamento — leia o QR code agora.' : 'Leia o QR code quando chegar na reunião.'}
                                         </p>
                                     )}
 
-                                    {!confirmado && r.fase === 'codigo' && (
+                                    {aguardandoConfirmacao && r.fase === 'codigo' && (
                                         <form
                                             className="flex flex-col sm:flex-row gap-2"
                                             onSubmit={async e => {
@@ -201,8 +221,8 @@ function PresencaConteudo() {
                                             </Button>
                                         </form>
                                     )}
-                                    {!confirmado && r.fase === 'codigo' && (
-                                        <p className="text-[11px] text-amber-600 dark:text-amber-400">O horário limite de chegada passou: confirmar com código registra atraso (pré-pontuação). Sem confirmar até {formatarHorario(r.encerramento)}, fica registrada falta.</p>
+                                    {aguardandoConfirmacao && r.fase === 'codigo' && (
+                                        <p className="text-[11px] text-amber-600 dark:text-amber-400">A tolerância de 10 minutos passou: confirmar com código registra atraso. Se você chegou na hora, fale com o responsável para ajustar. Quem não confirmar até o responsável encerrar a reunião fica com falta.</p>
                                     )}
                                 </div>
                             )

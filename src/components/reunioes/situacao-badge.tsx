@@ -16,8 +16,9 @@ export function SituacaoBadge({ situacao }: { situacao: string }) {
 }
 
 const FASES: Record<string, { rotulo: string, classe: string }> = {
+    agendada: { rotulo: 'Agendada', classe: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300' },
     qr: { rotulo: 'QR code aberto', classe: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' },
-    codigo: { rotulo: 'Só com código', classe: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400' },
+    codigo: { rotulo: 'Tolerância encerrada', classe: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400' },
     encerrada: { rotulo: 'Encerrada', classe: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
     cancelada: { rotulo: 'Cancelada', classe: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400' },
 }

@@ -47,7 +47,18 @@ export async function POST(req: NextRequest) {
         .eq('colaborador_id', colaboradorId)
         .maybeSingle()
     if (!participante) {
-        return NextResponse.json({ error: 'Você não está na lista de participantes desta reunião. Fale com o organizador.' }, { status: 403 })
+        return NextResponse.json({ error: 'Você não está na lista de participantes desta reunião. Fale com o responsável pela reunião.' }, { status: 403 })
+    }
+
+    const fase = faseReuniao(reuniao as Reuniao)
+    if (fase === 'cancelada') {
+        return NextResponse.json({ error: 'Esta reunião foi cancelada.' }, { status: 400 })
+    }
+    if (fase === 'encerrada') {
+        return NextResponse.json({ error: 'Esta reunião já foi encerrada.', fase }, { status: 400 })
+    }
+    if (fase === 'agendada') {
+        return NextResponse.json({ error: 'O QR code é liberado 30 minutos antes do início da reunião. Volte mais perto do horário.', fase }, { status: 400 })
     }
 
     const { data: jaRegistrada } = await supabase
@@ -60,21 +71,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, jaRegistrada: true, situacao: jaRegistrada.situacao, registrado_em: jaRegistrada.registrado_em })
     }
 
-    const fase = faseReuniao(reuniao as Reuniao)
-    if (fase === 'cancelada') {
-        return NextResponse.json({ error: 'Esta reunião foi cancelada.' }, { status: 400 })
-    }
-    if (fase === 'encerrada') {
-        return NextResponse.json({ error: 'O prazo para confirmar presença nesta reunião já terminou.', fase }, { status: 400 })
-    }
-
     let situacao: 'presente' | 'atrasado'
     if (token) {
         if (!tokenQrValido(reuniaoId, token)) {
             return NextResponse.json({ error: 'QR code expirado ou inválido. Leia o QR code que está sendo exibido agora.' }, { status: 400 })
         }
         if (fase !== 'qr') {
-            return NextResponse.json({ error: 'O horário limite de chegada já passou. Digite o código exibido pelo organizador.', fase }, { status: 400 })
+            return NextResponse.json({ error: 'A tolerância de 10 minutos já passou. Digite o código exibido pelo responsável (conta como atraso) ou peça ao responsável para ajustar sua situação.', fase }, { status: 400 })
         }
         situacao = 'presente'
     } else {
@@ -84,7 +87,7 @@ export async function POST(req: NextRequest) {
         const chave = `${reuniaoId}:${colaboradorId}`
         const erros = tentativasErradas.get(chave) || 0
         if (erros >= MAX_TENTATIVAS_CODIGO) {
-            return NextResponse.json({ error: 'Muitas tentativas com código errado. Fale com o organizador para registrar sua presença.' }, { status: 429 })
+            return NextResponse.json({ error: 'Muitas tentativas com código errado. Fale com o responsável pela reunião para registrar sua presença.' }, { status: 429 })
         }
         if (!codigoAtrasoValido(reuniaoId, codigo!)) {
             tentativasErradas.set(chave, erros + 1)
@@ -109,7 +112,9 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: mensagemErroBanco(insErr, 'registrar presença') }, { status: 500 })
     }
 
-    if (situacao === 'atrasado') {
+    // Reuniões novas pontuam o atraso no encerramento; só as antigas (sem
+    // caráter) geram pré-pontuação na hora.
+    if (situacao === 'atrasado' && !reuniao.carater_id) {
         const { error: preErr } = await clientePrePontuacao().from('pontos_pre_pontuacao').insert({
             colaborador_id: colaboradorId,
             reuniao_id: reuniaoId,
