@@ -58,8 +58,8 @@ function itemAtivo(item: NavItem, pathname: string): boolean {
 
 const memberItems: NavItem[] = [
     { title: "Início", url: "/", icon: LayoutDashboard },
-    // Logo abaixo do Início: só aparece para quem é de Gestão de Pessoas ou
-    // liderança (filtrado por paginaPermitida, ver access-control.ts).
+    // Logo abaixo do Início: só aparece para o núcleo Gestão de Pessoas e
+    // Diretoria (Estratégico), ou quem recebeu acesso manual (filtrado por paginaPermitida, ver access-control.ts).
     { title: "Gestão de Reuniões", url: "/reunioes-management", icon: QrCode },
     { title: "Minhas Atividades", url: "/minhas-prioridades", icon: ListChecks },
     { title: "Performance", url: "/performance", icon: TrendingUp },

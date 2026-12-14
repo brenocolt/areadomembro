@@ -83,12 +83,8 @@ export const PAGINAS_TATICO_OU_NUCLEO_OVERLAY = [
 // fazia sentido deixá-la fora da matriz e invisível pra todo mundo.
 export const PAGINAS_NUCLEO_GESTAO_DE_PESSOAS = [
     '/forms-management', '/points-management', '/miles-management',
-    '/absences-management', '/feedback-agente',
+    '/absences-management', '/reunioes-management', '/feedback-agente',
 ]
-
-// Gestão de Reuniões (criar reunião/evento, QR code de presença): núcleo
-// Gestão de Pessoas ou liderança (Tático e Estratégico).
-export const PAGINAS_LIDERANCA_OU_GESTAO_DE_PESSOAS = ['/reunioes-management']
 
 // Padrão pra qualquer cargo do núcleo Vice Presidência.
 export const PAGINAS_NUCLEO_VICE_PRESIDENCIA = [
@@ -105,9 +101,6 @@ export function getPaginasPadrao(cargo?: string | null, nucleo?: string | null):
 
     if (isTaticoOuSuperior(cargo) || isNucleoOverlay(nucleo)) {
         PAGINAS_TATICO_OU_NUCLEO_OVERLAY.forEach(p => paginas.add(p))
-    }
-    if (isTaticoOuSuperior(cargo) || isNucleoGestaoDePessoas(nucleo)) {
-        PAGINAS_LIDERANCA_OU_GESTAO_DE_PESSOAS.forEach(p => paginas.add(p))
     }
     if (isNucleoGestaoDePessoas(nucleo)) {
         PAGINAS_NUCLEO_GESTAO_DE_PESSOAS.forEach(p => paginas.add(p))
