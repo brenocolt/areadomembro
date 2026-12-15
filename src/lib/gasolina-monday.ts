@@ -2,7 +2,7 @@
 // Pagamento", preenchendo as mesmas colunas que o formulário do Monday
 // preenche — a automação "AUTOMAÇÃO PAGAMENTO VP" (n8n) lê o card pelo título
 // das colunas (ver o nó "// NORMALIZAÇÃO + PRESERVA ORIGINAL").
-import { comentarItem, criarItemPagamento, encontrarOpcao, normalizarRotulo } from './monday'
+import { comentarItem, criarItemPagamento, encontrarOpcao, listarOpcoesDropdown, normalizarRotulo } from './monday'
 import { formatarData, formatarNumero, formatarReais, type MondayColunaValor } from './gasolina'
 import type { ViagemPreview } from './gasolina-server'
 
@@ -40,7 +40,8 @@ function ehEscolha(coluna: string) { return /^(color|status|single_select)/.test
 async function rotuloExistente(coluna: string, valor: string, descricao: string): Promise<string> {
     const exato = await encontrarOpcao(coluna, valor)
     if (!exato) {
-        throw new Error(`A opção "${valor}" não existe na coluna ${descricao} (${coluna}) do Monday. Ajuste na aba "Centros de custo".`)
+        const validas = await listarOpcoesDropdown(coluna).catch(() => [] as string[])
+        throw new Error(`A opção "${valor}" não existe na coluna ${descricao} (${coluna}) do Monday. Ajuste na aba "Centros de custo".${validas.length ? ` Opções válidas: ${validas.join(', ')}.` : ''}`)
     }
     return exato
 }
