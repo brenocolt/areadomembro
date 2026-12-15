@@ -1,4 +1,6 @@
 import type { MondayColunaValor } from '@/lib/gasolina'
+import { listarOpcoesDropdown, normalizarRotulo } from '@/lib/monday'
+import { COLUNAS_PAGAMENTO } from '@/lib/gasolina-monday'
 
 const ID_COLUNA = /^[a-z0-9_]{2,60}$/
 
@@ -48,4 +50,25 @@ export function lerCentroCusto(body: Record<string, unknown>):
             ordem,
         },
     }
+}
+
+// Confere no Monday se as opções informadas existem de verdade, para o erro
+// aparecer ao salvar (e não quando o membro pede o reembolso). Se o Monday
+// estiver fora do ar, não bloqueia o salvamento.
+export async function conferirNoMonday(centro: Record<string, unknown>): Promise<string | null> {
+    if (centro.ativo === false) return null
+    const pares: { coluna: string, valor: string, descricao: string }[] = [
+        { coluna: COLUNAS_PAGAMENTO.centro, valor: String(centro.monday_centro_custo), descricao: 'Centro de Custo' },
+        ...((centro.monday_colunas as MondayColunaValor[]) ?? [])
+            .filter(c => /^(color|status|single_select|dropdown)/.test(c.coluna))
+            .map(c => ({ coluna: c.coluna, valor: c.valor, descricao: `coluna ${c.coluna}` })),
+    ]
+    for (const p of pares) {
+        let opcoes: string[]
+        try { opcoes = await listarOpcoesDropdown(p.coluna) } catch { continue }
+        if (!opcoes.some(o => normalizarRotulo(o) === normalizarRotulo(p.valor))) {
+            return `A opção "${p.valor}" não existe no Monday (${p.descricao}). Opções válidas: ${opcoes.join(', ')}.`
+        }
+    }
+    return null
 }
