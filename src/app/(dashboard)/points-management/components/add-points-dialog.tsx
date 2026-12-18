@@ -174,7 +174,7 @@ export function AddPointsDialog() {
                     Adicionar Pontuação
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[460px] bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+            <DialogContent className="sm:max-w-[460px] max-h-[92vh] flex flex-col bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
                 <DialogHeader>
                     <DialogTitle className="text-slate-900 dark:text-white font-display text-xl flex items-center gap-2">
                         <AlertTriangle className="h-5 w-5 text-amber-500" />
@@ -185,8 +185,9 @@ export function AddPointsDialog() {
                     </DialogDescription>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="min-w-0 space-y-5 mt-4">
-                    <div className="space-y-4">
+                {/* O formulário rola dentro da janela e o rodapé (Cancelar / Enviar) fica sempre visível: sem isso, em telas baixas o botão de envio saía da tela. */}
+                <form onSubmit={handleSubmit} className="min-w-0 flex flex-col flex-1 min-h-0 gap-4 mt-4">
+                    <div className="space-y-4 flex-1 min-h-0 overflow-y-auto pr-1">
                         {/* Nucleo */}
                         <div className="space-y-2">
                             <Label className="text-slate-900 dark:text-slate-200">1. Núcleo</Label>
@@ -326,7 +327,7 @@ export function AddPointsDialog() {
                         )}
                     </div>
 
-                    <DialogFooter>
+                    <DialogFooter className="shrink-0">
                         <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="text-slate-600 dark:text-slate-400">
                             Cancelar
                         </Button>
