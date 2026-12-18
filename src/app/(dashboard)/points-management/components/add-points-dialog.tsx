@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, AlertTriangle, Settings2 } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { supabase } from "@/lib/supabase"
-import { CARGO_FANTASMA } from "@/lib/cargos"
+import { CARGO_FANTASMA, NUCLEO_GESTAO_DE_PESSOAS } from "@/lib/cargos"
 import { useColaborador } from "@/hooks/use-supabase"
 import { ManagePointsTypesDialog } from "./manage-points-types-dialog"
 
@@ -27,10 +27,13 @@ const GRUPO_COLORS: Record<string, string> = {
 
 export function AddPointsDialog() {
     const { colaboradorId: proprioColaboradorId, colaborador: proprioColaborador } = useColaborador()
-    // Só Estratégico (e a conta Admin) pontua direto. Operacional e
-    // Tático ficam pendentes até alguém de Gestão de Pessoas aprovar (ver
-    // addition-requests.tsx).
-    const requerAprovacao = proprioColaborador?.cargo_atual !== 'Estratégico' && proprioColaborador?.cargo_atual !== CARGO_FANTASMA
+    // Estratégico, a conta Admin e qualquer perfil do núcleo Gestão de Pessoas
+    // pontuam direto. Os demais (Operacional e Tático) ficam pendentes até
+    // alguém de Gestão de Pessoas aprovar (ver addition-requests.tsx).
+    const pontuaDireto = proprioColaborador?.cargo_atual === 'Estratégico'
+        || proprioColaborador?.cargo_atual === CARGO_FANTASMA
+        || (proprioColaborador?.nucleo_atual || '').trim() === NUCLEO_GESTAO_DE_PESSOAS
+    const requerAprovacao = !pontuaDireto
     const [open, setOpen] = useState(false)
     const [loading, setLoading] = useState(false)
     const [colaboradores, setColaboradores] = useState<any[]>([])
@@ -113,7 +116,7 @@ export function AddPointsDialog() {
 
                 if (insertError) throw insertError
             } else {
-                // Tático/Estratégico: vale na hora, como sempre.
+                // Estratégico/Gestão de Pessoas: vale na hora.
                 const { error: insertError } = await supabase
                     .from('ocorrencias')
                     .insert({
@@ -174,7 +177,7 @@ export function AddPointsDialog() {
                     Adicionar Pontuação
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[460px] bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+            <DialogContent className="sm:max-w-[460px] max-h-[92vh] flex flex-col bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
                 <DialogHeader>
                     <DialogTitle className="text-slate-900 dark:text-white font-display text-xl flex items-center gap-2">
                         <AlertTriangle className="h-5 w-5 text-amber-500" />
@@ -185,8 +188,9 @@ export function AddPointsDialog() {
                     </DialogDescription>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="min-w-0 space-y-5 mt-4">
-                    <div className="space-y-4">
+                {/* O formulário rola dentro da janela e o rodapé (Cancelar / Enviar) fica sempre visível: sem isso, em telas baixas o botão de envio saía da tela. */}
+                <form onSubmit={handleSubmit} className="min-w-0 flex flex-col flex-1 min-h-0 gap-4 mt-4">
+                    <div className="space-y-4 flex-1 min-h-0 overflow-y-auto pr-1">
                         {/* Nucleo */}
                         <div className="space-y-2">
                             <Label className="text-slate-900 dark:text-slate-200">1. Núcleo</Label>
@@ -294,7 +298,7 @@ export function AddPointsDialog() {
 
                         {requerAprovacao && (
                             <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl px-3 py-2">
-                                Esse lançamento fica pendente até alguém de Gestão de Pessoas aprovar — não entra direto no saldo do colaborador. Só Estratégico pontua direto.
+                                Esse lançamento fica pendente até alguém de Gestão de Pessoas aprovar — não entra direto no saldo do colaborador. Só Estratégico e Gestão de Pessoas pontuam direto.
                             </p>
                         )}
 
@@ -326,7 +330,7 @@ export function AddPointsDialog() {
                         )}
                     </div>
 
-                    <DialogFooter>
+                    <DialogFooter className="shrink-0">
                         <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="text-slate-600 dark:text-slate-400">
                             Cancelar
                         </Button>
